@@ -7,7 +7,8 @@
 | 11/21 | Basic GUI Added, Json Logic | 2 |
 | 11/24 | Meeting with Dr. Reynolds | 0.5 |
 | 11/29 | Notetaking Screen Client-side | 2.5 |
-| Total	| | 	9    |
+| 11/30 | Edit Note Button Hijinks | 1 |
+| Total	| | 	10    |
 
 ## Setup
 

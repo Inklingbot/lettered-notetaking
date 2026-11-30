@@ -2,6 +2,7 @@ package com.notetaking.lettered.client;
 
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.feature.TextFeatureRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -10,6 +11,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.ArrayList;
 
 public class NotesScreen extends Screen {
     NoteStore noteStore;
@@ -26,9 +28,32 @@ public class NotesScreen extends Screen {
     private Button closeNSave;
     private Button saveTitle;
     boolean creatingNote = false;
+    private static final int MAX_PANEL_WIDTH = 220;
+    private static final int MAX_PANEL_HEIGHT = 220;
+    private static final int SCREEN_MARGIN = 12;
+    private static final int CONTROLS_SPACE = 48;
+    private final List<Button> editNoteButtons = new ArrayList<>();
+    private final List<NoteRow> noteRows = new ArrayList<>();
+    private Component screenMessage;
+    private int screenMessageTicks;
 
-    private static final int PANEL_WIDTH = 220;
-    private static final int PANEL_HEIGHT = 220;
+    private record NoteRow(List<FormattedCharSequence> titleLines, int y) {
+    }
+
+    private int panelWidth() {
+        return Math.min(MAX_PANEL_WIDTH, this.width - SCREEN_MARGIN * 2);
+    }
+    private int panelHeight() {
+        return Math.min(MAX_PANEL_HEIGHT, this.height - SCREEN_MARGIN * 2 - CONTROLS_SPACE);
+    }
+
+    private int panelX() {
+        return (this.width - panelWidth()) / 2;
+
+    }
+    private int panelY() {
+        return (this.height - panelHeight() - CONTROLS_SPACE) / 2;
+    }
 
     @Override
     public void extractBackground(
@@ -43,22 +68,20 @@ public class NotesScreen extends Screen {
             return;
         }
 
-        int panelX = (this.width - PANEL_WIDTH) / 2;
-        int panelY = (this.height - PANEL_HEIGHT) / 2;
         //Background
         graphics.fill(
-                panelX,
-                panelY,
-                panelX + PANEL_WIDTH,
-                (int) (panelY + PANEL_HEIGHT),
+                panelX(),
+                panelY(),
+                panelX() + panelWidth(),
+                panelY() + panelHeight(),
                 0xEE20232A
         );
 
         graphics.outline(
-                panelX,
-                panelY,
-                PANEL_WIDTH,
-                (int) PANEL_HEIGHT,
+                panelX(),
+                panelY(),
+                panelWidth(),
+                panelHeight(),
                 0xFFFFFFFF
         );
     }
@@ -71,6 +94,17 @@ public class NotesScreen extends Screen {
             float delta
     ) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+
+        if (screenMessage != null) {
+            graphics.centeredText(
+                    this.font,
+                    screenMessage,
+                    this.width / 2,
+                    titleBox.getY() + titleBox.getHeight() + 8,
+                    0xFFFF5555
+            );
+        }
+
         if (creatingNote) {
             return;
         }
@@ -78,52 +112,36 @@ public class NotesScreen extends Screen {
 
 
         //Begin NoteList Logic
-        int panelY = (this.height - PANEL_HEIGHT) / 2;
-        int panelX = (this.width - PANEL_WIDTH) / 2;
-        int textX = panelX + 12;
-        int maxTextWidth = PANEL_WIDTH - 24;
-        int currentY = panelY + 35;
-        int listBottom = (int)((panelY + PANEL_HEIGHT - 25)*1.5);
-
+        int textX = panelX() + 12;
         graphics.centeredText(
                 this.font,
                 Component.translatable("key.lettered-notetaking.notes.title"),
                 this.width / 2,
-                panelY + 10,
+                panelY() + 10,
                 0xFFFFFFFF
         );
-        StringBuilder notesList = new StringBuilder();
-        for (Note note : notes) {
-            List<FormattedCharSequence> lines = this.font.split(
-                    Component.literal(note.title()),
-                    maxTextWidth
-            );
 
-            for (FormattedCharSequence line : lines) {
-                if (currentY + this.font.lineHeight > listBottom) {
-                    return;
-                }
+        for (NoteRow row : noteRows) {
+            int lineY = row.y();
+            for (FormattedCharSequence line : row.titleLines()) {
                 graphics.text(
                         this.font,
                         line,
                         textX,
-                        currentY,
+                        lineY,
                         0xFFBFC705,
                         true
                 );
-
-                currentY += this.font.lineHeight;
+                lineY += this.font.lineHeight;
             }
-            currentY += 4;
         }
     }
 
     @Override
     protected void init() {
         int buttonWidth = 80;
-        int panelY = (this.height - PANEL_HEIGHT) / 2;
         int buttonX = (this.width - buttonWidth) / 2;
-        int buttonY = (int) (panelY + PANEL_HEIGHT + 15);
+        int buttonY = panelY() + panelHeight() + 15;
 
         this.closeButton = Button.builder(
                 Component.translatable("gui.done"),
@@ -147,9 +165,9 @@ public class NotesScreen extends Screen {
 
         this.titleBox = new EditBox(
                 this.font,
-                this.width / 2 - (PANEL_WIDTH/2),
-                this.height / 2 - (PANEL_HEIGHT/2),
-                PANEL_WIDTH + 30,
+                this.width / 2 - (panelWidth()/2),
+                this.height / 2 - (panelHeight()/2),
+                panelWidth() + 30,
                 (int) (this.font.lineHeight + 4),
                 Component.literal("Note Title..."));
         this.titleBox.setMaxLength(50);
@@ -163,7 +181,39 @@ public class NotesScreen extends Screen {
 
         this.addRenderableWidget(saveTitle);
 
+        editNoteButtons.clear();
+        noteRows.clear();
 
+        int textX = panelX() + 12;
+        int editButtonWidth = 60;
+        int editButtonX = panelX() + panelWidth() - editButtonWidth - 12;
+        int titleWidth = Math.max(1, editButtonX - textX - 8);
+        int currentY = panelY() + 35;
+        int listBottom = panelY() + panelHeight() - 12;
+
+        for (Note note : notes) {
+            List<FormattedCharSequence> lines = this.font.split(
+                    Component.literal(note.title()),
+                    titleWidth
+            );
+            int titleHeight = lines.size() * this.font.lineHeight;
+            int rowHeight = Math.max(20, titleHeight);
+
+            if (currentY + rowHeight > listBottom) {
+                break;
+            }
+
+            noteRows.add(new NoteRow(lines, currentY));
+
+            Button editButton = Button.builder(
+                    Component.translatable("screen.lettered-notetaking.notes.editNote"),
+                    button -> editNote(note)
+            ).bounds(editButtonX, currentY, editButtonWidth, 20).build();
+
+            editNoteButtons.add(editButton);
+            this.addRenderableWidget(editButton);
+            currentY += rowHeight + 4;
+        }
         renderBoxes();
 
     }
@@ -180,6 +230,10 @@ public class NotesScreen extends Screen {
             titleBox.visible = true;
             saveTitle.visible = true;
             saveTitle.active = true;
+            for (Button editNoteButton : editNoteButtons) {
+                editNoteButton.visible = false;
+                editNoteButton.active = false;
+            }
         }
         else {
             titleBox.visible = false;
@@ -192,6 +246,10 @@ public class NotesScreen extends Screen {
             closeNSave.visible = false;
             saveTitle.visible = false;
             saveTitle.active = false;
+            for (Button editNoteButton : editNoteButtons) {
+                editNoteButton.visible = true;
+                editNoteButton.active = true;
+            }
         }
     }
 
@@ -208,7 +266,16 @@ public class NotesScreen extends Screen {
 
     public void submitTitle() {
         String title = titleBox.getValue();
+
+
         if (this.minecraft == null || this.minecraft.player == null) {
+            return;
+        }
+
+        if (title.isBlank()) {
+            showScreenMessage(
+                    Component.literal("The title can't be empty!")
+            );
             return;
         }
         UUID noteId = UUID.randomUUID();
@@ -219,6 +286,26 @@ public class NotesScreen extends Screen {
         creatingNote = false;
         renderBoxes();
         titleBox.setValue("");
+    }
+
+    private void editNote(Note note) {
+
+    }
+
+    private void showScreenMessage(Component message) {
+        this.screenMessage = message;
+        this.screenMessageTicks = 60; // About three seconds
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+
+        if (screenMessageTicks > 0) {
+            screenMessageTicks--;
+        } else {
+            screenMessage = null;
+        }
     }
 
 

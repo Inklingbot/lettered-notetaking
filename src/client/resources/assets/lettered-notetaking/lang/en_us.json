@@ -6,5 +6,6 @@
   "screen.lettered-notetaking.notes.create": "Create a note",
   "screen.lettered-notetaking.notes.saveNexit": "Save note and exit",
   "screen.lettered-notetaking.notes.saveTitle": "Save Title",
-  "screen.lettered-notetaking.notes.titleHint": "What's the title of your note?"
+  "screen.lettered-notetaking.notes.titleHint": "What's the title of your note?",
+  "screen.lettered-notetaking.notes.editNote": "Edit Note"
 }
