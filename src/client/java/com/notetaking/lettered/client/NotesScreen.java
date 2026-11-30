@@ -5,6 +5,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.NonNull;
 
 import java.util.List;
@@ -27,7 +28,7 @@ public class NotesScreen extends Screen {
     boolean creatingNote = false;
 
     private static final int PANEL_WIDTH = 220;
-    private static final int PANEL_HEIGHT = 110;
+    private static final int PANEL_HEIGHT = 220;
 
     @Override
     public void extractBackground(
@@ -44,12 +45,12 @@ public class NotesScreen extends Screen {
 
         int panelX = (this.width - PANEL_WIDTH) / 2;
         int panelY = (this.height - PANEL_HEIGHT) / 2;
-
+        //Background
         graphics.fill(
                 panelX,
                 panelY,
                 panelX + PANEL_WIDTH,
-                panelY + PANEL_HEIGHT,
+                (int) (panelY + PANEL_HEIGHT),
                 0xEE20232A
         );
 
@@ -57,7 +58,7 @@ public class NotesScreen extends Screen {
                 panelX,
                 panelY,
                 PANEL_WIDTH,
-                PANEL_HEIGHT,
+                (int) PANEL_HEIGHT,
                 0xFFFFFFFF
         );
     }
@@ -73,46 +74,56 @@ public class NotesScreen extends Screen {
         if (creatingNote) {
             return;
         }
-        StringBuilder notesList = new StringBuilder();
-        for (Note note : notes) {
-            notesList.append(note.title()).append("\n");
-        }
-        // Convert back to a standard String when finished
-        String result = notesList.toString();
+
+
+
+        //Begin NoteList Logic
+        int panelY = (this.height - PANEL_HEIGHT) / 2;
+        int panelX = (this.width - PANEL_WIDTH) / 2;
+        int textX = panelX + 12;
+        int maxTextWidth = PANEL_WIDTH - 24;
+        int currentY = panelY + 35;
+        int listBottom = (int)((panelY + PANEL_HEIGHT - 25)*1.5);
 
         graphics.centeredText(
                 this.font,
-                this.title,
+                Component.translatable("key.lettered-notetaking.notes.title"),
                 this.width / 2,
-                this.height / 2 - 35,
+                panelY + 10,
                 0xFFFFFFFF
         );
-
-        int panelY = (this.height - PANEL_HEIGHT) / 2;
-        int currentY = panelY + 35;
-        int spacing = this.font.lineHeight + 4;
-        int listBottom = panelY + PANEL_HEIGHT - 25;
+        StringBuilder notesList = new StringBuilder();
         for (Note note : notes) {
-            if (currentY + this.font.lineHeight > listBottom) {
-                break;
-            }
-            graphics.centeredText(
-                    this.font,
-                    note.title(),
-                    this.width / 2,
-                    currentY,
-                    0xFFBFC705
+            List<FormattedCharSequence> lines = this.font.split(
+                    Component.literal(note.title()),
+                    maxTextWidth
             );
-            currentY += spacing;
-        }
 
+            for (FormattedCharSequence line : lines) {
+                if (currentY + this.font.lineHeight > listBottom) {
+                    return;
+                }
+                graphics.text(
+                        this.font,
+                        line,
+                        textX,
+                        currentY,
+                        0xFFBFC705,
+                        true
+                );
+
+                currentY += this.font.lineHeight;
+            }
+            currentY += 4;
+        }
     }
 
     @Override
     protected void init() {
         int buttonWidth = 80;
+        int panelY = (this.height - PANEL_HEIGHT) / 2;
         int buttonX = (this.width - buttonWidth) / 2;
-        int buttonY = (this.height / 2 + 22);
+        int buttonY = (int) (panelY + PANEL_HEIGHT + 15);
 
         this.closeButton = Button.builder(
                 Component.translatable("gui.done"),
@@ -127,7 +138,7 @@ public class NotesScreen extends Screen {
         this.closeNSave = Button.builder(
                 Component.translatable("screen.lettered-notetaking.notes.saveNexit"),
                 button -> this.submitTitle()
-        ).bounds(buttonX, buttonY + 30, buttonWidth, 20).build();
+        ).bounds(buttonX, buttonY - 60, buttonWidth, 20).build();
 
         this.addRenderableWidget(closeButton);
         this.addRenderableWidget(newNoteButton);
@@ -136,10 +147,10 @@ public class NotesScreen extends Screen {
 
         this.titleBox = new EditBox(
                 this.font,
-                (this.width - PANEL_WIDTH) / 2,
-                (this.height - PANEL_HEIGHT) / 2,
-                PANEL_WIDTH / 2,
-                this.font.lineHeight + 5,
+                this.width / 2 - (PANEL_WIDTH/2),
+                this.height / 2 - (PANEL_HEIGHT/2),
+                PANEL_WIDTH + 30,
+                (int) (this.font.lineHeight + 4),
                 Component.literal("Note Title..."));
         this.titleBox.setMaxLength(50);
         this.titleBox.setHint(Component.translatable("screen.lettered-notetaking.notes.titleHint"));
@@ -148,7 +159,7 @@ public class NotesScreen extends Screen {
         this.saveTitle = Button.builder(
                 Component.translatable("screen.lettered-notetaking.notes.saveTitle"),
                 button -> this.submitTitle()
-        ).bounds(buttonX, buttonY + 30, buttonWidth, 20).build();
+        ).bounds(buttonX, buttonY - 30, buttonWidth, 20).build();
 
         this.addRenderableWidget(saveTitle);
 
@@ -163,8 +174,8 @@ public class NotesScreen extends Screen {
             closeButton.active = false;
             newNoteButton.visible = false;
             newNoteButton.active = false;
-            closeNSave.active = true;
-            closeNSave.visible = true;
+            closeNSave.active = false;
+            closeNSave.visible = false;
             titleBox.active = true;
             titleBox.visible = true;
             saveTitle.visible = true;
