@@ -5,7 +5,9 @@
 | 11/17 |	Brainstormed for Ideas | 1     |
 | 11/20 | IDE Setup, First Steps | 3     |
 | 11/21 | Basic GUI Added, Json Logic | 2 |
-| Total	| | 	6    |
+| 11/24 | Meeting with Dr. Reynolds | 0.5 |
+| 11/29 | Notetaking Screen Client-side | 2.5 |
+| Total	| | 	9    |
 
 ## Setup
 

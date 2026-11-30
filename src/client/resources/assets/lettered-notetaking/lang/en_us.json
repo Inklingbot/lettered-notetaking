@@ -2,5 +2,9 @@
   "key.lettered-notetaking.open_notes": "Open Notes",
   "key.category.lettered-notetaking.notes": "Lettered Notetaking",
   "key.lettered-notetaking.notes.title": "Lettered Notes",
-  "screen.lettered-notetaking.notes.body": "Your notes will appear here!"
+  "screen.lettered-notetaking.notes.body": "Your notes will appear here!",
+  "screen.lettered-notetaking.notes.create": "Create a note",
+  "screen.lettered-notetaking.notes.saveNexit": "Save note and exit",
+  "screen.lettered-notetaking.notes.saveTitle": "Save Title",
+  "screen.lettered-notetaking.notes.titleHint": "What's the title of your note?"
 }
