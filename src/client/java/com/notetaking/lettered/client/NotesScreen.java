@@ -1,18 +1,16 @@
 package com.notetaking.lettered.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.feature.TextFeatureRenderer;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.NonNull;
-
 import java.util.List;
 import java.util.UUID;
-import java.util.ArrayList;
 
 public class NotesScreen extends Screen {
     NoteStore noteStore;
@@ -29,22 +27,19 @@ public class NotesScreen extends Screen {
     private Button newNoteButton;
     private Button closeNSave;
     private Button saveTitle;
-    boolean creatingNote = false;
-    private static final int MAX_PANEL_WIDTH = 220;
-    private static final int MAX_PANEL_HEIGHT = 220;
+    private static final int MAX_PANEL_WIDTH = 260;
+    private static final int MAX_PANEL_HEIGHT = 260;
     private static final int SCREEN_MARGIN = 12;
     private static final int CONTROLS_SPACE = 48;
-    private final List<Button> editNoteButtons = new ArrayList<>();
-    private final List<NoteRow> noteRows = new ArrayList<>();
+    private NotesList notesList;
     private Component screenMessage;
     private int screenMessageTicks;
+    private Note noteBeingEdited;
     private enum currMode {
         mainMenu, createNote, editNote
-    };
+    }
 
     private currMode mode = currMode.mainMenu;
-    private record NoteRow(List<FormattedCharSequence> titleLines, int y) {
-    }
 
     private int panelWidth() {
         return Math.min(MAX_PANEL_WIDTH, this.width - SCREEN_MARGIN * 2);
@@ -70,7 +65,7 @@ public class NotesScreen extends Screen {
     ) {
         super.extractBackground(graphics, mouseX, mouseY, delta);
 
-        if (creatingNote) {
+        if (mode != currMode.mainMenu) {
             return;
         }
 
@@ -113,14 +108,12 @@ public class NotesScreen extends Screen {
 
         }
 
-        if (mode == currMode.createNote) {
+        if (mode != currMode.mainMenu) {
             return;
         }
 
 
-
         //Begin NoteList Logic
-        int textX = panelX() + 12;
         graphics.centeredText(
                 this.font,
                 Component.translatable("key.lettered-notetaking.notes.title"),
@@ -129,22 +122,8 @@ public class NotesScreen extends Screen {
                 0xFFFFFFFF
         );
 
-        for (NoteRow row : noteRows) {
-            int lineY = row.y();
-            for (FormattedCharSequence line : row.titleLines()) {
-                graphics.text(
-                        this.font,
-                        line,
-                        textX,
-                        lineY,
-                        0xFFBFC705,
-                        true
-                );
-                lineY += this.font.lineHeight;
-            }
-        }
-    }
 
+    }
     @Override
     protected void init() {
         int buttonWidth = 80;
@@ -153,17 +132,17 @@ public class NotesScreen extends Screen {
 
         this.closeButton = Button.builder(
                 Component.translatable("gui.done"),
-                button -> this.onClose()
+                _ -> this.onClose()
         ).bounds(buttonX + 50, buttonY, buttonWidth, 20).build();
 
         this.newNoteButton = Button.builder(
                 Component.translatable("screen.lettered-notetaking.notes.create"),
-                button -> this.createNote()
+                _ -> this.createNote()
         ).bounds(buttonX - 50, buttonY, buttonWidth, 20).build();
 
         this.closeNSave = Button.builder(
                 Component.translatable("screen.lettered-notetaking.notes.saveNexit"),
-                button -> this.submitTitle()
+                _ -> this.saveNote()
         ).bounds(buttonX, buttonY - 60, buttonWidth, 20).build();
 
         this.addRenderableWidget(closeButton);
@@ -176,9 +155,9 @@ public class NotesScreen extends Screen {
                 this.width / 2 - (panelWidth()/2),
                 this.height / 2 - (panelHeight()/2),
                 panelWidth() + 30,
-                (int) (this.font.lineHeight + 4),
+                this.font.lineHeight + 4,
                 Component.literal("Note Title..."));
-
+        this.titleBox.setHint(Component.translatable("screen.lettered-notetaking.notes.titleHint"));
         this.noteBox = MultiLineEditBox.builder()
                 .setX(this.width / 2 - panelWidth() / 2)
                 .setY(this.height / 2 - panelHeight() / 2 + 40)
@@ -199,89 +178,66 @@ public class NotesScreen extends Screen {
 
         this.saveTitle = Button.builder(
                 Component.translatable("screen.lettered-notetaking.notes.saveTitle"),
-                button -> this.submitTitle()
+                _ -> this.saveNote()
         ).bounds(buttonX, buttonY - 30, buttonWidth, 20).build();
 
-        this.addRenderableWidget(saveTitle);
+        this.notesList = new NotesList(
+                this.minecraft,
+                panelWidth() - 30,
+                panelHeight() - 40,
+                panelY() + 30,
+                24,
+                this::editNote
+        );
 
-        editNoteButtons.clear();
-        noteRows.clear();
-
-        int textX = panelX() + 12;
-        int editButtonWidth = 60;
-        int editButtonX = panelX() + panelWidth() - editButtonWidth - 12;
-        int titleWidth = Math.max(1, editButtonX - textX - 8);
-        int currentY = panelY() + 35;
-        int listBottom = panelY() + panelHeight() - 12;
+        this.notesList.setX(panelX() + 15);
 
         for (Note note : notes) {
-            List<FormattedCharSequence> lines = this.font.split(
-                    Component.literal(note.title()),
-                    titleWidth
-            );
-            int titleHeight = lines.size() * this.font.lineHeight;
-            int rowHeight = Math.max(20, titleHeight);
-
-            if (currentY + rowHeight > listBottom) {
-                break;
-            }
-
-            noteRows.add(new NoteRow(lines, currentY));
-
-            Button editButton = Button.builder(
-                    Component.translatable("screen.lettered-notetaking.notes.editNote"),
-                    button -> editNote(note)
-            ).bounds(editButtonX, currentY, editButtonWidth, 20).build();
-
-            editNoteButtons.add(editButton);
-            this.addRenderableWidget(editButton);
-            currentY += rowHeight + 4;
+            this.notesList.addNote(note);
         }
+
+        this.addRenderableWidget(notesList);
+
+        this.addRenderableWidget(saveTitle);
         renderBoxes();
 
     }
 
+    private void editNote(Note note) {
+        this.noteBeingEdited = note;
+        this.mode = currMode.editNote;
+
+        this.titleBox.setValue(note.title());
+        this.noteBox.setValue(note.body());
+
+        renderBoxes();
+    }
+
     private void renderBoxes() {
-        if(mode == currMode.createNote) {
-            closeButton.visible = false;
-            closeButton.active = false;
-            newNoteButton.visible = false;
-            newNoteButton.active = false;
-            closeNSave.active = false;
-            closeNSave.visible = false;
-            titleBox.active = true;
-            titleBox.visible = true;
-            noteBox.active = true;
-            noteBox.visible = true;
-            saveTitle.visible = true;
-            saveTitle.active = true;
-            for (Button editNoteButton : editNoteButtons) {
-                editNoteButton.visible = false;
-                editNoteButton.active = false;
-            }
-        }
-        else if (mode == currMode.mainMenu) {
-            titleBox.visible = false;
-            titleBox.active = false;
-            noteBox.active = false;
-            noteBox.visible = false;
-            closeButton.visible = true;
-            closeButton.active = true;
-            newNoteButton.visible = true;
-            newNoteButton.active = true;
-            closeNSave.active = false;
-            closeNSave.visible = false;
-            saveTitle.visible = false;
-            saveTitle.active = false;
-            for (Button editNoteButton : editNoteButtons) {
-                editNoteButton.visible = true;
-                editNoteButton.active = true;
-            }
-        }
-        else if (mode == currMode.editNote) {
-            noteBox.active = true;
-            noteBox.visible = true;
-        }
+        boolean editorOpen =
+                mode == currMode.createNote ||
+                        mode == currMode.editNote;
+
+        titleBox.visible = editorOpen;
+        titleBox.active = editorOpen;
+
+        noteBox.visible = editorOpen;
+        noteBox.active = editorOpen;
+
+        saveTitle.visible = editorOpen;
+        saveTitle.active = editorOpen;
+
+        notesList.visible = !editorOpen;
+        notesList.active = !editorOpen;
+
+        closeButton.visible = !editorOpen;
+        closeButton.active = !editorOpen;
+
+        newNoteButton.visible = !editorOpen;
+        newNoteButton.active = !editorOpen;
+
+        closeNSave.visible = false;
+        closeNSave.active = false;
     }
 
     @Override
@@ -289,19 +245,9 @@ public class NotesScreen extends Screen {
         return false;
     }
 
-    public void createNote() {
-        mode = currMode.createNote;
-        renderBoxes();
-
-    }
-
-    public void submitTitle() {
+    public void saveNote() {
         String title = titleBox.getValue();
-        String text = noteBox.getValue();
-
-        if (this.minecraft == null || this.minecraft.player == null) {
-            return;
-        }
+        String body = noteBox.getValue();
 
         if (title.isBlank()) {
             showScreenMessage(
@@ -309,21 +255,48 @@ public class NotesScreen extends Screen {
             );
             return;
         }
-        UUID noteId = UUID.randomUUID();
-        UUID playerUuid = this.minecraft.player.getUUID();
-        Note newNote = new Note(title, text, noteId, playerUuid);
-        this.notes.add(newNote);
-        noteStore.saveNotes(this.notes);
+
+        if (mode == currMode.createNote) {
+            if (this.minecraft.player == null) {
+                return;
+            }
+
+            notes.add(new Note(
+                    title,
+                    body,
+                    UUID.randomUUID(),
+                    this.minecraft.player.getUUID()
+            ));
+        }
+        else if (
+                mode == currMode.editNote &&
+                        noteBeingEdited != null
+        ) {
+            int index = notes.indexOf(noteBeingEdited);
+
+            if (index >= 0) {
+                Note updatedNote = new Note(
+                        title,
+                        body,
+                        noteBeingEdited.noteId(),
+                        noteBeingEdited.playerId()
+                );
+
+                notes.set(index, updatedNote);
+            }
+        }
+
+        noteStore.saveNotes(notes);
+
+        noteBeingEdited = null;
         mode = currMode.mainMenu;
-        renderBoxes();
-        titleBox.setValue("");
-        noteBox.setValue("");
-        this.rebuildWidgets();
+        rebuildWidgets();
     }
 
-    private void editNote(Note note) {
-        mode = currMode.editNote;
+    public void createNote() {
+        mode = currMode.createNote;
         renderBoxes();
+
     }
 
     private void showScreenMessage(Component message) {
@@ -342,6 +315,24 @@ public class NotesScreen extends Screen {
         }
     }
 
+    @Override
+    public boolean keyPressed(@NonNull KeyEvent event) {
+        if (
+                noteBox.isFocused() &&
+                        event.key() == InputConstants.KEY_TAB
+        )
+        {
+            completeTrailingItemName();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    public void completeTrailingItemName() {
+
+    }
+
 
 
 }
+
