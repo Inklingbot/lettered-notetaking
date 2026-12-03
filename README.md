@@ -8,7 +8,8 @@
 | 11/24 | Meeting with Dr. Reynolds | 0.5 |
 | 11/29 | Notetaking Screen Client-side | 2.5 |
 | 11/30 | Edit Note Button Hijinks | 1 |
-| Total	| | 	10    |
+| 12/2 | Edit Notes During Creation | 1 |
+| Total	| | 	11    |
 
 ## Setup
 
