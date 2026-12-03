@@ -9,7 +9,8 @@
 | 11/29 | Notetaking Screen Client-side | 2.5 |
 | 11/30 | Edit Note Button Hijinks | 1 |
 | 12/2 | Edit Notes During Creation | 1 |
-| Total	| | 	11    |
+| 12/3 | Edit and Create Note Clientside Working | 2 |
+| Total	| | 	13    |
 
 ## Setup
 
